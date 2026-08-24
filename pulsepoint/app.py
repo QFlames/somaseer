@@ -13,9 +13,16 @@ basedir = os.path.abspath(os.path.dirname(__file__))
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = "dev-key-change-this"
-app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get(
+_db_url = os.environ.get(
     "DATABASE_URL", "sqlite:///" + os.path.join(basedir, "pulsepoint.sqlite3")
 )
+# Supabase/most providers give a plain "postgresql://" URL, which makes
+# SQLAlchemy default to the psycopg2 driver. We're using psycopg (v3)
+# instead, so rewrite the URL to say so explicitly.
+if _db_url.startswith("postgresql://") or _db_url.startswith("postgres://"):
+    _db_url = _db_url.replace("postgresql://", "postgresql+psycopg://", 1)
+    _db_url = _db_url.replace("postgres://", "postgresql+psycopg://", 1)
+app.config["SQLALCHEMY_DATABASE_URI"] = _db_url
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
 db = SQLAlchemy(app)
