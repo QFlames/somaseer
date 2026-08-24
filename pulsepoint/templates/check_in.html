@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>How are you feeling today?</h2>
+  <p style="color:var(--gray); font-size:0.9rem;">Select anything you're currently experiencing.</p>
+  <form method="POST">
+    {% set symptoms = [
+      ('fever', 'Fever'),
+      ('cough', 'Cough'),
+      ('sneezing', 'Sneezing'),
+      ('fatigue', 'Fatigue / low energy'),
+      ('shortness_of_breath', 'Shortness of breath'),
+      ('sore_throat', 'Sore throat'),
+      ('body_aches', 'Body aches')
+    ] %}
+    {% for key, label in symptoms %}
+    <div class="symptom-row">
+      <label for="{{ key }}">{{ label }}</label>
+      <input type="checkbox" id="{{ key }}" name="{{ key }}">
+    </div>
+    {% endfor %}
+    <button type="submit" class="btn">Submit check-in</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="text-align:center;">
+  {% if booked %}
+  <h2>You're booked</h2>
+  <p>A health specialist will reach out shortly to confirm your symptoms and next steps.</p>
+  <a href="{{ url_for('health_score') }}" class="btn btn-secondary">Back to my health status</a>
+  {% else %}
+  <h2>Book a quick session</h2>
+  <p style="color:var(--gray);">A short online session helps confirm your risk faster than an in-person visit.</p>
+  <form method="POST">
+    <button type="submit" class="btn">Confirm booking</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

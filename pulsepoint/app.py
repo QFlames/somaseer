@@ -1,0 +1,196 @@
+import os
+import random
+from datetime import datetime
+from flask import Flask, render_template, request, redirect, url_for, session, jsonify
+from flask_sqlalchemy import SQLAlchemy
+from scoring import (
+    compute_symptom_score, risk_label,
+    recency_weighted_score, contact_entropy, superspreader_score,
+    anomaly_zscore,
+)
+
+basedir = os.path.abspath(os.path.dirname(__file__))
+
+app = Flask(__name__)
+app.config["SECRET_KEY"] = "dev-key-change-this"
+app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///" + os.path.join(basedir, "pulsepoint.sqlite3")
+app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+
+db = SQLAlchemy(app)
+
+# ---------------- Models ----------------
+
+class User(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(120))
+    region = db.Column(db.String(120))
+    consented_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+class CheckIn(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"))
+    fever = db.Column(db.Boolean, default=False)
+    cough = db.Column(db.Boolean, default=False)
+    sneezing = db.Column(db.Boolean, default=False)
+    fatigue = db.Column(db.Boolean, default=False)
+    shortness_of_breath = db.Column(db.Boolean, default=False)
+    sore_throat = db.Column(db.Boolean, default=False)
+    body_aches = db.Column(db.Boolean, default=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+class ContactEvent(db.Model):
+    # Synthetic/placeholder table — real Bluetooth/GPS/RSSI ingestion
+    # is abstracted for the prototype, per project spec.
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"))
+    contact_ref = db.Column(db.String(80))  # id of the other person contacted
+    days_ago = db.Column(db.Float)
+
+class RiskScore(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"))
+    symptom_score = db.Column(db.Integer)
+    label = db.Column(db.String(20))
+    superspreader_score = db.Column(db.Float, default=0.0)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+def seed_synthetic_contacts(user_id):
+    """Creates a plausible synthetic contact network for demo purposes."""
+    if ContactEvent.query.filter_by(user_id=user_id).first():
+        return
+    for i in range(random.randint(4, 14)):
+        event = ContactEvent(
+            user_id=user_id,
+            contact_ref=f"contact_{random.randint(1,50)}",
+            days_ago=round(random.uniform(0, 13), 1),
+        )
+        db.session.add(event)
+    db.session.commit()
+
+
+# ---------------- Routes: User Interactive End ----------------
+
+@app.route("/")
+def index():
+    return render_template("index.html")
+
+
+@app.route("/onboarding", methods=["GET", "POST"])
+def onboarding():
+    if request.method == "POST":
+        name = request.form.get("name", "").strip() or "Anonymous"
+        region = request.form.get("region", "").strip() or "Unknown"
+        user = User(name=name, region=region)
+        db.session.add(user)
+        db.session.commit()
+        seed_synthetic_contacts(user.id)
+        session["user_id"] = user.id
+        return redirect(url_for("check_in"))
+    return render_template("onboarding.html")
+
+
+@app.route("/check-in", methods=["GET", "POST"])
+def check_in():
+    if "user_id" not in session:
+        return redirect(url_for("onboarding"))
+
+    if request.method == "POST":
+        responses = {
+            "fever": bool(request.form.get("fever")),
+            "cough": bool(request.form.get("cough")),
+            "sneezing": bool(request.form.get("sneezing")),
+            "fatigue": bool(request.form.get("fatigue")),
+            "shortness_of_breath": bool(request.form.get("shortness_of_breath")),
+            "sore_throat": bool(request.form.get("sore_throat")),
+            "body_aches": bool(request.form.get("body_aches")),
+        }
+        checkin = CheckIn(user_id=session["user_id"], **responses)
+        db.session.add(checkin)
+
+        score = compute_symptom_score(responses)
+        label = risk_label(score)
+
+        contacts = ContactEvent.query.filter_by(user_id=session["user_id"]).all()
+        days_list = [c.days_ago for c in contacts]
+        contact_counts = {}
+        for c in contacts:
+            contact_counts[c.contact_ref] = contact_counts.get(c.contact_ref, 0) + 1
+
+        recency = recency_weighted_score(days_list) if days_list else 0.0
+        entropy = contact_entropy(contact_counts) if contact_counts else 0.0
+        sscore = superspreader_score(recency, entropy)
+
+        risk = RiskScore(
+            user_id=session["user_id"],
+            symptom_score=score,
+            label=label,
+            superspreader_score=sscore,
+        )
+        db.session.add(risk)
+        db.session.commit()
+        return redirect(url_for("health_score"))
+
+    return render_template("check_in.html")
+
+
+@app.route("/health-score")
+def health_score():
+    if "user_id" not in session:
+        return redirect(url_for("onboarding"))
+    latest = (RiskScore.query
+              .filter_by(user_id=session["user_id"])
+              .order_by(RiskScore.created_at.desc())
+              .first())
+    show_teleconsult = latest is not None and latest.label in ("moderate", "high")
+    return render_template("health_score.html", risk=latest, show_teleconsult=show_teleconsult)
+
+
+@app.route("/book-teleconsult", methods=["GET", "POST"])
+def book_teleconsult():
+    if request.method == "POST":
+        return render_template("book_teleconsult.html", booked=True)
+    return render_template("book_teleconsult.html", booked=False)
+
+
+# ---------------- Routes: Health Worker / Monitoring End ----------------
+
+@app.route("/monitoring")
+def monitoring():
+    users = User.query.all()
+    rows = []
+    for u in users:
+        latest = (RiskScore.query.filter_by(user_id=u.id)
+                  .order_by(RiskScore.created_at.desc()).first())
+        rows.append({
+            "name": u.name,
+            "region": u.region,
+            "symptom_score": latest.symptom_score if latest else None,
+            "label": latest.label if latest else "no check-in yet",
+            "superspreader_score": latest.superspreader_score if latest else 0.0,
+        })
+
+    # Regional anomaly check on flagged (moderate/high) check-in counts today
+    today_flagged = RiskScore.query.filter(RiskScore.label.in_(["moderate", "high"])).count()
+    # Synthetic baseline for demo purposes (replace with real trailing-window data later)
+    baseline = [max(0, today_flagged + random.randint(-3, 3)) for _ in range(14)]
+    z, is_anomaly = anomaly_zscore(today_flagged, baseline)
+
+    top_spreaders = sorted(rows, key=lambda r: r["superspreader_score"], reverse=True)[:5]
+
+    return render_template("monitoring.html", rows=rows, z_score=z,
+                            is_anomaly=is_anomaly, today_flagged=today_flagged,
+                            top_spreaders=top_spreaders)
+
+
+@app.route("/api/health")
+def api_health():
+    return jsonify({"status": "ok", "database": "pulsepoint.sqlite3"})
+
+
+with app.app_context():
+    db.create_all()
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port, debug=True)

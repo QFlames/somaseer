@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>Before we begin</h2>
+  <div class="consent-box">
+    Somaseer asks for your name and general region so we can personalize
+    your health tracking. In later steps, we may ask permission to use your
+    camera or microphone briefly during check-ins (for example, to estimate
+    heart rate or detect a cough) — you will always see a clear permission
+    prompt first, and can decline and still use the app with the symptom
+    questionnaire alone. Your data helps power personal insights for you and,
+    in aggregate and de-identified form, helps public health researchers spot
+    unusual health patterns early.
+  </div>
+  <form method="POST">
+    <input type="text" name="name" placeholder="Your name" required>
+    <input type="text" name="region" placeholder="Your city / region" required>
+    <button type="submit" class="btn">I understand and agree — Continue</button>
+  </form>
+</div>
+{% endblock %}

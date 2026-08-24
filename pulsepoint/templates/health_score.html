@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="greeting">Good day 👋</div>
+<div class="subtext">Here's your health overview for today</div>
+<div class="card" style="text-align:center;">
+  {% if risk %}
+  <div class="score-ring label-{{ risk.label }}">{{ risk.symptom_score }}</div>
+  <span class="pill label-{{ risk.label }}" style="color:white;">{{ risk.label }}</span>
+  <p style="color:var(--gray); margin-top:16px; text-align:left;">
+    Each symptom you reported adds to your score: fever and shortness of
+    breath contribute the most, mild symptoms like sneezing contribute less.
+    This is a starter signal, not a diagnosis.
+  </p>
+  {% if show_teleconsult %}
+  <a href="{{ url_for('book_teleconsult') }}" class="btn">Talk to a health specialist</a>
+  {% endif %}
+  <a href="{{ url_for('check_in') }}" class="btn btn-secondary">New check-in</a>
+  {% else %}
+  <p>No check-ins yet.</p>
+  <a href="{{ url_for('check_in') }}" class="btn">Do your first check-in</a>
+  {% endif %}
+</div>
+{% endblock %}

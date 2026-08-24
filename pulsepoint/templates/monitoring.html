@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>Monitoring — Health Worker View</h2>
+  {% if is_anomaly %}
+  <div class="alert-anomaly">⚠ Anomaly detected: flagged check-ins today ({{ today_flagged }}) exceed the expected baseline (z = {{ z_score }}).</div>
+  {% else %}
+  <p style="color:var(--gray);">No regional anomaly detected today (z = {{ z_score }}).</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Top potential superspreaders</h2>
+  <table>
+    <tr><th>Name</th><th>Region</th><th>Score</th></tr>
+    {% for r in top_spreaders %}
+    <tr><td>{{ r.name }}</td><td>{{ r.region }}</td><td>{{ r.superspreader_score }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h2>All users</h2>
+  <table>
+    <tr><th>Name</th><th>Region</th><th>Score</th><th>Status</th></tr>
+    {% for r in rows %}
+    <tr>
+      <td>{{ r.name }}</td>
+      <td>{{ r.region }}</td>
+      <td>{{ r.symptom_score if r.symptom_score is not none else '-' }}</td>
+      <td><span class="pill label-{{ r.label }}" style="color:white;">{{ r.label }}</span></td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}
