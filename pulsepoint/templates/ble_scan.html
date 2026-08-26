@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="text-align:center;">
+  <h2>Nearby proximity scan</h2>
+  <p style="color:var(--gray); font-size:0.85rem;">
+    Simulated for this prototype — a production version would use Bluetooth
+    proximity scanning, which requires the user to enable Bluetooth and grant
+    permission (browsers and phone OSes don't allow silent scanning).
+  </p>
+
+  {% if not scanned %}
+  <form method="POST">
+    <button type="submit" class="btn">Scan for nearby contacts</button>
+  </form>
+  <a href="{{ url_for('check_in') }}" class="btn btn-secondary">Skip</a>
+  {% else %}
+  <p style="font-weight:700; color:var(--navy);">{{ detected|length }} nearby contact(s) detected</p>
+  <table>
+    <tr><th>Contact ID</th><th>Signal (RSSI)</th></tr>
+    {% for d in detected %}
+    <tr><td>{{ d.ref }}</td><td>{{ d.rssi }} dBm</td></tr>
+    {% endfor %}
+  </table>
+  <a href="{{ url_for('check_in') }}" class="btn">Continue to check-in</a>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="greeting">Your check-in history</div>
+<div class="subtext">A record of how you've been feeling over time</div>
+
+<div class="card">
+  {% if entries %}
+  <table>
+    <tr><th>Date</th><th>Score</th><th>Status</th></tr>
+    {% for e in entries %}
+    <tr>
+      <td>{{ e.created_at.strftime('%b %d, %Y %H:%M') }}</td>
+      <td>{{ e.symptom_score }}</td>
+      <td><span class="pill label-{{ e.label }}" style="color:white;">{{ e.label }}</span></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p>No check-ins yet.</p>
+  {% endif %}
+  <a href="{{ url_for('health_score') }}" class="btn btn-secondary">Back to my health status</a>
+</div>
+{% endblock %}

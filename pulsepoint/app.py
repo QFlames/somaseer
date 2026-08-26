@@ -45,6 +45,7 @@ class CheckIn(db.Model):
     shortness_of_breath = db.Column(db.Boolean, default=False)
     sore_throat = db.Column(db.Boolean, default=False)
     body_aches = db.Column(db.Boolean, default=False)
+    cough_events = db.Column(db.Integer, default=0)  # from mic-based rule detection
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 class ContactEvent(db.Model):
@@ -95,8 +96,28 @@ def onboarding():
         db.session.commit()
         seed_synthetic_contacts(user.id)
         session["user_id"] = user.id
-        return redirect(url_for("check_in"))
+        return redirect(url_for("ble_scan"))
     return render_template("onboarding.html")
+
+
+@app.route("/ble-scan", methods=["GET", "POST"])
+def ble_scan():
+    if "user_id" not in session:
+        return redirect(url_for("onboarding"))
+    if request.method == "POST":
+        # Real ambient BLE scanning isn't available to a browser app (iOS/Android
+        # block it, as covered earlier) — this simulates a fresh proximity scan
+        # by generating new synthetic contact events for the demo/prototype.
+        detected = []
+        for i in range(random.randint(2, 6)):
+            ref = f"contact_{random.randint(1,50)}"
+            rssi = random.randint(-90, -40)
+            event = ContactEvent(user_id=session["user_id"], contact_ref=ref, days_ago=0)
+            db.session.add(event)
+            detected.append({"ref": ref, "rssi": rssi})
+        db.session.commit()
+        return render_template("ble_scan.html", detected=detected, scanned=True)
+    return render_template("ble_scan.html", scanned=False)
 
 
 @app.route("/check-in", methods=["GET", "POST"])
@@ -116,31 +137,49 @@ def check_in():
         }
         checkin = CheckIn(user_id=session["user_id"], **responses)
         db.session.add(checkin)
-
-        score = compute_symptom_score(responses)
-        label = risk_label(score)
-
-        contacts = ContactEvent.query.filter_by(user_id=session["user_id"]).all()
-        days_list = [c.days_ago for c in contacts]
-        contact_counts = {}
-        for c in contacts:
-            contact_counts[c.contact_ref] = contact_counts.get(c.contact_ref, 0) + 1
-
-        recency = recency_weighted_score(days_list) if days_list else 0.0
-        entropy = contact_entropy(contact_counts) if contact_counts else 0.0
-        sscore = superspreader_score(recency, entropy)
-
-        risk = RiskScore(
-            user_id=session["user_id"],
-            symptom_score=score,
-            label=label,
-            superspreader_score=sscore,
-        )
-        db.session.add(risk)
         db.session.commit()
-        return redirect(url_for("health_score"))
+        session["last_checkin_id"] = checkin.id
+        return redirect(url_for("cough_listen"))
 
     return render_template("check_in.html")
+
+
+@app.route("/cough-listen", methods=["GET", "POST"])
+def cough_listen():
+    if "user_id" not in session:
+        return redirect(url_for("onboarding"))
+    if request.method == "POST":
+        count = int(request.form.get("cough_count", 0))
+        checkin_id = session.get("last_checkin_id")
+        checkin = CheckIn.query.get(checkin_id) if checkin_id else None
+        if checkin:
+            checkin.cough_events = count
+            db.session.commit()
+
+            responses = {
+                "fever": checkin.fever, "cough": checkin.cough,
+                "sneezing": checkin.sneezing, "fatigue": checkin.fatigue,
+                "shortness_of_breath": checkin.shortness_of_breath,
+                "sore_throat": checkin.sore_throat, "body_aches": checkin.body_aches,
+            }
+            score = compute_symptom_score(responses, mic_cough_events=count)
+            label = risk_label(score)
+
+            contacts = ContactEvent.query.filter_by(user_id=session["user_id"]).all()
+            days_list = [c.days_ago for c in contacts]
+            contact_counts = {}
+            for c in contacts:
+                contact_counts[c.contact_ref] = contact_counts.get(c.contact_ref, 0) + 1
+            recency = recency_weighted_score(days_list) if days_list else 0.0
+            entropy = contact_entropy(contact_counts) if contact_counts else 0.0
+            sscore = superspreader_score(recency, entropy)
+
+            risk = RiskScore(user_id=session["user_id"], symptom_score=score,
+                              label=label, superspreader_score=sscore)
+            db.session.add(risk)
+            db.session.commit()
+        return redirect(url_for("health_score"))
+    return render_template("cough_listen.html")
 
 
 @app.route("/health-score")
@@ -153,6 +192,17 @@ def health_score():
               .first())
     show_teleconsult = latest is not None and latest.label in ("moderate", "high")
     return render_template("health_score.html", risk=latest, show_teleconsult=show_teleconsult)
+
+
+@app.route("/history")
+def history():
+    if "user_id" not in session:
+        return redirect(url_for("onboarding"))
+    entries = (RiskScore.query
+               .filter_by(user_id=session["user_id"])
+               .order_by(RiskScore.created_at.desc())
+               .all())
+    return render_template("history.html", entries=entries)
 
 
 @app.route("/book-teleconsult", methods=["GET", "POST"])

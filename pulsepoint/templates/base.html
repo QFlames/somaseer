@@ -7,7 +7,14 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-<div class="navbar">Soma<span>seer</span></div>
+<div class="navbar">
+  <img src="{{ url_for('static', filename='img/logo.png') }}" alt="Somaseer" style="height:28px; vertical-align:middle; margin-right:8px;">
+  Soma<span>seer</span>
+  <div style="float:right; font-size:0.85rem; font-weight:400;">
+    <a href="{{ url_for('health_score') }}" style="color:var(--white); text-decoration:none; margin-right:14px;">My Health</a>
+    <a href="{{ url_for('monitoring') }}" style="color:var(--mint); text-decoration:none;">Health Worker View</a>
+  </div>
+</div>
 <div class="container">
 {% block content %}{% endblock %}
 </div>

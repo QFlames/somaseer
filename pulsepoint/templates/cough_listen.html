@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="text-align:center;">
+  <h2>Quick sound check</h2>
+  <p style="color:var(--gray);">With your permission, we'll listen for a few seconds to check for coughing or sneezing. This is optional — you can skip it.</p>
+  <button class="btn" onclick="startCoughListen(6)">Start listening (6s)</button>
+  <p id="cough-status" style="margin-top:14px; color:var(--navy); font-weight:600;"></p>
+  <p id="cough-result" style="color:var(--gray);"></p>
+
+  <form method="POST" style="margin-top:16px;">
+    <input type="hidden" id="cough_count_field" name="cough_count" value="0">
+    <button type="submit" id="cough-submit" class="btn btn-secondary">Continue</button>
+  </form>
+</div>
+<script src="{{ url_for('static', filename='js/cough-detect.js') }}"></script>
+{% endblock %}

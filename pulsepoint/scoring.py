@@ -17,9 +17,12 @@ SYMPTOM_WEIGHTS = {
     "body_aches": 10,
 }
 
-def compute_symptom_score(responses: dict) -> int:
+def compute_symptom_score(responses: dict, mic_cough_events: int = 0) -> int:
     """
     responses: dict of symptom_name -> bool (True if user reports it)
+    mic_cough_events: count of rule-detected cough/sneeze transients from
+        the microphone check (optional; adds a small amount per event,
+        capped, so it nudges the score rather than dominating it).
     Returns a 0-100 risk score. Higher = more concerning.
     Simple additive rule-based model, capped at 100.
     """
@@ -27,6 +30,7 @@ def compute_symptom_score(responses: dict) -> int:
     for symptom, present in responses.items():
         if present and symptom in SYMPTOM_WEIGHTS:
             score += SYMPTOM_WEIGHTS[symptom]
+    score += min(mic_cough_events * 5, 15)
     return min(score, 100)
 
 
