@@ -2,6 +2,10 @@
 // No ML — this looks for short, loud amplitude spikes (transients),
 // which is a reasonable proxy for cough/sneeze-like sounds picked up
 // by the microphone during a short recording window.
+//
+// Note: getByteTimeDomainData returns values 0-255 centered at 128,
+// so the maximum possible deviation from center is 128 — the threshold
+// below must stay under that or nothing can ever trigger it.
 
 let coughCount = 0;
 let listening = false;
@@ -9,6 +13,7 @@ let listening = false;
 async function startCoughListen(durationSeconds = 6) {
   const statusEl = document.getElementById("cough-status");
   const resultEl = document.getElementById("cough-result");
+  const meterEl = document.getElementById("cough-meter");
   coughCount = 0;
   listening = true;
   statusEl.textContent = "Listening... please stay near the microphone.";
@@ -23,7 +28,7 @@ async function startCoughListen(durationSeconds = 6) {
 
     const data = new Uint8Array(analyser.frequencyBinCount);
     let lastSpikeTime = 0;
-    const SPIKE_THRESHOLD = 165;   // amplitude threshold, tune by testing
+    const SPIKE_THRESHOLD = 40;    // out of a max possible 128 — tune from the live meter
     const MIN_GAP_MS = 400;        // avoid counting one cough multiple times
 
     function checkFrame() {
@@ -33,6 +38,11 @@ async function startCoughListen(durationSeconds = 6) {
       for (let i = 0; i < data.length; i++) {
         const val = Math.abs(data[i] - 128);
         if (val > peak) peak = val;
+      }
+      if (meterEl) {
+        const pct = Math.min(100, Math.round((peak / 128) * 100));
+        meterEl.style.width = pct + "%";
+        meterEl.style.background = peak > SPIKE_THRESHOLD ? "#D9534F" : "#2EC4B6";
       }
       const now = Date.now();
       if (peak > SPIKE_THRESHOLD && now - lastSpikeTime > MIN_GAP_MS) {

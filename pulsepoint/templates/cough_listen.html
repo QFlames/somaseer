@@ -4,6 +4,9 @@
   <h2>Quick sound check</h2>
   <p style="color:var(--gray);">With your permission, we'll listen for a few seconds to check for coughing or sneezing. This is optional — you can skip it.</p>
   <button class="btn" onclick="startCoughListen(6)">Start listening (6s)</button>
+  <div style="background:#EEF1F6; border-radius:8px; height:14px; margin-top:14px; overflow:hidden;">
+    <div id="cough-meter" style="height:100%; width:0%; background:var(--mint); transition:width 0.05s;"></div>
+  </div>
   <p id="cough-status" style="margin-top:14px; color:var(--navy); font-weight:600;"></p>
   <p id="cough-result" style="color:var(--gray);"></p>
 
