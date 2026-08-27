@@ -11,12 +11,31 @@
 
 <div class="card">
   <h2>Top potential superspreaders</h2>
-  <table>
-    <tr><th>Name</th><th>Region</th><th>Score</th></tr>
-    {% for r in top_spreaders %}
-    <tr><td>{{ r.name }}</td><td>{{ r.region }}</td><td>{{ r.superspreader_score }}</td></tr>
-    {% endfor %}
-  </table>
+  {% if top_spreaders %}
+  {% for r in top_spreaders %}
+  <details style="margin-bottom:10px; border-bottom:1px solid #EEF1F6; padding-bottom:10px;">
+    <summary style="cursor:pointer; display:flex; justify-content:space-between; align-items:center; list-style:none;">
+      <span><strong>{{ r.name }}</strong> — {{ r.region }}</span>
+      <span class="pill" style="background:#FDECEC; color:#D9534F;">{{ r.superspreader_score }}</span>
+    </summary>
+    <div style="margin-top:10px; font-size:0.85rem; color:var(--gray);">
+      {% if r.reasons %}
+      <p style="font-weight:700; color:var(--navy); margin-bottom:4px;">Why was this flagged?</p>
+      <ul style="margin:0 0 8px 18px; padding:0;">
+        {% for reason in r.reasons %}
+        <li>{{ reason }}</li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p>No specific flags — ranked here only by relative score.</p>
+      {% endif %}
+      <p>Recency-weighted contact score: {{ r.recency }} · Contact entropy: {{ r.entropy }} · {{ r.contact_count }} tracked contact(s)</p>
+    </div>
+  </details>
+  {% endfor %}
+  {% else %}
+  <p style="color:var(--gray);">No users yet.</p>
+  {% endif %}
 </div>
 
 <div class="card">
@@ -33,4 +52,18 @@
     {% endfor %}
   </table>
 </div>
+
+<div class="card" style="font-size:0.8rem; color:var(--gray);">
+  <p style="font-weight:700; color:var(--navy); margin-bottom:6px;">How flags are calculated</p>
+  <p>
+    No machine learning is used here. "High contact frequency" and "recent
+    interactions" come from a recency-weighted sum of contact events.
+    "High contact diversity" comes from the Shannon entropy of a person's
+    contact network — many varied contacts score higher than a few repeated
+    ones. "Elevated health signals" reflects their own rule-based symptom
+    score. Every flag traces back to one of these fixed calculations.
+  </p>
+</div>
+
+{% include "_privacy_note.html" %}
 {% endblock %}

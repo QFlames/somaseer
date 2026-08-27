@@ -238,12 +238,35 @@ def monitoring():
     for u in users:
         latest = (RiskScore.query.filter_by(user_id=u.id)
                   .order_by(RiskScore.created_at.desc()).first())
+
+        contacts = ContactEvent.query.filter_by(user_id=u.id).all()
+        days_list = [c.days_ago for c in contacts]
+        contact_counts = {}
+        for c in contacts:
+            contact_counts[c.contact_ref] = contact_counts.get(c.contact_ref, 0) + 1
+        recency = recency_weighted_score(days_list) if days_list else 0.0
+        entropy = contact_entropy(contact_counts) if contact_counts else 0.0
+
+        reasons = []
+        if recency > 5:
+            reasons.append("High contact frequency")
+        if any(d < 3 for d in days_list):
+            reasons.append("Recent interactions (within 3 days)")
+        if entropy > 2:
+            reasons.append("High contact diversity")
+        if latest and latest.label in ("moderate", "high"):
+            reasons.append("Elevated health signals")
+
         rows.append({
             "name": u.name,
             "region": u.region,
             "symptom_score": latest.symptom_score if latest else None,
             "label": latest.label if latest else "no check-in yet",
             "superspreader_score": latest.superspreader_score if latest else 0.0,
+            "recency": round(recency, 2),
+            "entropy": round(entropy, 2),
+            "contact_count": len(contacts),
+            "reasons": reasons,
         })
 
     # Regional anomaly check on flagged (moderate/high) check-in counts today
