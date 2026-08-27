@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="text-align:center; padding:36px 20px;">
+  <div style="font-size:2.2rem; animation: gentleBounce 1.8s ease-in-out infinite;">🧮</div>
+  <h2 style="font-size:1.1rem; margin:10px 0 20px;">Putting together your result</h2>
+
+  <div id="steps" style="text-align:left; max-width:280px; margin:0 auto;">
+    <div class="analyze-step" data-step="0">
+      <span class="step-dot"></span> Evaluating symptom signals
+    </div>
+    <div class="analyze-step" data-step="1">
+      <span class="step-dot"></span> Checking contact-network patterns
+    </div>
+    <div class="analyze-step" data-step="2">
+      <span class="step-dot"></span> Reviewing microphone sound check
+    </div>
+    <div class="analyze-step" data-step="3">
+      <span class="step-dot"></span> Applying explainable scoring rules
+    </div>
+  </div>
+
+  <p style="font-size:0.75rem; color:var(--gray); margin-top:22px;">
+    Somaseer uses fixed, published rules — not a black-box model — so this
+    is simply organizing the result, not "thinking" about it.
+  </p>
+</div>
+
+<style>
+  .analyze-step {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 0; color: var(--gray); font-size: 0.92rem;
+    opacity: 0.35; transition: opacity 0.3s ease, color 0.3s ease;
+  }
+  .analyze-step.active { opacity: 1; color: var(--navy); font-weight: 600; }
+  .step-dot {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: #DCE3EC; flex-shrink: 0; transition: background 0.3s ease;
+  }
+  .analyze-step.active .step-dot { background: var(--mint); }
+</style>
+
+<script>
+  const steps = document.querySelectorAll(".analyze-step");
+  let i = 0;
+  function advance() {
+    if (i > 0) steps[i - 1].classList.remove("active");
+    if (i < steps.length) {
+      steps[i].classList.add("active");
+      i++;
+      setTimeout(advance, 550);
+    } else {
+      setTimeout(() => { window.location.href = "{{ url_for('health_score') }}"; }, 400);
+    }
+  }
+  advance();
+</script>
+{% endblock %}

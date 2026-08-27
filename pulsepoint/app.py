@@ -178,8 +178,15 @@ def cough_listen():
                               label=label, superspreader_score=sscore)
             db.session.add(risk)
             db.session.commit()
-        return redirect(url_for("health_score"))
+        return redirect(url_for("analyzing"))
     return render_template("cough_listen.html")
+
+
+@app.route("/analyzing")
+def analyzing():
+    if "user_id" not in session:
+        return redirect(url_for("onboarding"))
+    return render_template("analyzing.html")
 
 
 @app.route("/health-score")
