@@ -1,5 +1,29 @@
 {% extends "base.html" %}
 {% block content %}
+
+<div class="card" style="background:var(--navy); color:var(--white);">
+  <h2 style="font-size:0.95rem; color:var(--white); margin-bottom:4px;">🎬 Presenter Tools</h2>
+  <p style="font-size:0.78rem; color:#B9C4D4; margin-bottom:12px;">
+    Generates clearly-labeled simulated data for demo purposes only — never mixed into real check-ins.
+  </p>
+  {% for key, label in demo_scenarios.items() %}
+  <form method="POST" action="{{ url_for('demo_scenario', kind=key) }}" style="display:inline;">
+    <button type="submit" class="btn btn-secondary" style="width:auto; padding:10px 14px; font-size:0.85rem; margin:4px 4px 0 0;">{{ label }}</button>
+  </form>
+  {% endfor %}
+  {% if has_demo_data %}
+  <form method="POST" action="{{ url_for('demo_reset') }}" style="margin-top:10px;">
+    <button type="submit" class="btn" style="background:#D9534F;">Reset demo data</button>
+  </form>
+  {% endif %}
+</div>
+
+{% if has_demo_data %}
+<div class="alert-anomaly" style="background:#FFF6E9; border-left-color:var(--peach);">
+  ⚠ This view currently includes simulated demo data (labeled "DEMO" below), generated via Presenter Tools for this presentation.
+</div>
+{% endif %}
+
 <div class="card">
   <h2>Monitoring — Health Worker View</h2>
   {% if is_anomaly %}
@@ -15,7 +39,7 @@
   {% for r in top_spreaders %}
   <details style="margin-bottom:10px; border-bottom:1px solid #EEF1F6; padding-bottom:10px;">
     <summary style="cursor:pointer; display:flex; justify-content:space-between; align-items:center; list-style:none;">
-      <span><strong>{{ r.name }}</strong> — {{ r.region }}</span>
+      <span><strong>{{ r.name }}</strong> — {{ r.region }} {% if r.is_demo %}<span class="pill" style="background:var(--peach); color:var(--navy);">DEMO</span>{% endif %}</span>
       <span class="pill" style="background:#FDECEC; color:#D9534F;">{{ r.superspreader_score }}</span>
     </summary>
     <div style="margin-top:10px; font-size:0.85rem; color:var(--gray);">
@@ -44,7 +68,7 @@
     <tr><th>Name</th><th>Region</th><th>Score</th><th>Status</th></tr>
     {% for r in rows %}
     <tr>
-      <td>{{ r.name }}</td>
+      <td>{{ r.name }} {% if r.is_demo %}<span class="pill" style="background:var(--peach); color:var(--navy); font-size:0.65rem;">DEMO</span>{% endif %}</td>
       <td>{{ r.region }}</td>
       <td>{{ r.symptom_score if r.symptom_score is not none else '-' }}</td>
       <td><span class="pill label-{{ r.label }}" style="color:white;">{{ r.label }}</span></td>

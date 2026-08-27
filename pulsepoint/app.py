@@ -33,6 +33,7 @@ class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(120))
     region = db.Column(db.String(120))
+    is_demo = db.Column(db.Boolean, default=False)
     consented_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 class CheckIn(db.Model):
@@ -76,6 +77,90 @@ def seed_synthetic_contacts(user_id):
             days_ago=round(random.uniform(0, 13), 1),
         )
         db.session.add(event)
+    db.session.commit()
+
+
+def finalize_demo_score(user, responses, mic_cough_events=0):
+    """
+    Mirrors the real check-in scoring path exactly (same functions,
+    same math) so demo scenarios stay consistent with real check-ins —
+    nothing here is a separate or simplified calculation.
+    """
+    checkin = CheckIn(user_id=user.id, cough_events=mic_cough_events, **responses)
+    db.session.add(checkin)
+    db.session.flush()
+
+    score = compute_symptom_score(responses, mic_cough_events=mic_cough_events)
+    label = risk_label(score)
+
+    contacts = ContactEvent.query.filter_by(user_id=user.id).all()
+    days_list = [c.days_ago for c in contacts]
+    contact_counts = {}
+    for c in contacts:
+        contact_counts[c.contact_ref] = contact_counts.get(c.contact_ref, 0) + 1
+    recency = recency_weighted_score(days_list) if days_list else 0.0
+    entropy = contact_entropy(contact_counts) if contact_counts else 0.0
+    sscore = superspreader_score(recency, entropy)
+
+    db.session.add(RiskScore(user_id=user.id, symptom_score=score,
+                              label=label, superspreader_score=sscore))
+
+
+DEMO_SCENARIOS = {
+    "respiratory": "Respiratory signal increase",
+    "outbreak": "Localised outbreak signal",
+    "contact": "High contact activity",
+}
+
+
+def run_demo_scenario(kind):
+    if kind == "respiratory":
+        region = "Ikeja (demo)"
+        for i in range(5):
+            u = User(name=f"Demo Resident {i+1}", region=region, is_demo=True)
+            db.session.add(u)
+            db.session.flush()
+            for _ in range(random.randint(2, 5)):
+                db.session.add(ContactEvent(user_id=u.id,
+                                             contact_ref=f"demo_contact_{random.randint(1,20)}",
+                                             days_ago=round(random.uniform(0, 5), 1)))
+            responses = {"fever": True, "cough": True, "shortness_of_breath": True,
+                         "sneezing": False, "fatigue": True, "sore_throat": False,
+                         "body_aches": False}
+            finalize_demo_score(u, responses, mic_cough_events=3)
+
+    elif kind == "outbreak":
+        region = "Yaba (demo)"
+        cluster_ids = [f"demo_cluster_{i}" for i in range(6)]
+        for i in range(6):
+            u = User(name=f"Demo Resident {i+1}", region=region, is_demo=True)
+            db.session.add(u)
+            db.session.flush()
+            for _ in range(random.randint(3, 7)):
+                db.session.add(ContactEvent(user_id=u.id,
+                                             contact_ref=random.choice(cluster_ids),
+                                             days_ago=round(random.uniform(0, 4), 1)))
+            responses = {"fever": random.random() < 0.7, "cough": random.random() < 0.6,
+                         "sneezing": random.random() < 0.4, "fatigue": True,
+                         "shortness_of_breath": random.random() < 0.3,
+                         "sore_throat": random.random() < 0.3, "body_aches": False}
+            finalize_demo_score(u, responses)
+
+    elif kind == "contact":
+        region = "Surulere (demo)"
+        for i in range(2):
+            u = User(name=f"Demo High-Contact Person {i+1}", region=region, is_demo=True)
+            db.session.add(u)
+            db.session.flush()
+            for _ in range(random.randint(15, 25)):
+                db.session.add(ContactEvent(user_id=u.id,
+                                             contact_ref=f"demo_contact_{random.randint(1,60)}",
+                                             days_ago=round(random.uniform(0, 2), 1)))
+            responses = {"fever": False, "cough": False, "sneezing": True,
+                         "fatigue": False, "shortness_of_breath": False,
+                         "sore_throat": False, "body_aches": False}
+            finalize_demo_score(u, responses)
+
     db.session.commit()
 
 
@@ -267,6 +352,7 @@ def monitoring():
         rows.append({
             "name": u.name,
             "region": u.region,
+            "is_demo": u.is_demo,
             "symptom_score": latest.symptom_score if latest else None,
             "label": latest.label if latest else "no check-in yet",
             "superspreader_score": latest.superspreader_score if latest else 0.0,
@@ -283,10 +369,32 @@ def monitoring():
     z, is_anomaly = anomaly_zscore(today_flagged, baseline)
 
     top_spreaders = sorted(rows, key=lambda r: r["superspreader_score"], reverse=True)[:5]
+    has_demo_data = any(r["is_demo"] for r in rows)
 
     return render_template("monitoring.html", rows=rows, z_score=z,
                             is_anomaly=is_anomaly, today_flagged=today_flagged,
-                            top_spreaders=top_spreaders)
+                            top_spreaders=top_spreaders, has_demo_data=has_demo_data,
+                            demo_scenarios=DEMO_SCENARIOS)
+
+
+@app.route("/demo/<kind>", methods=["POST"])
+def demo_scenario(kind):
+    if kind not in DEMO_SCENARIOS:
+        return redirect(url_for("monitoring"))
+    run_demo_scenario(kind)
+    return redirect(url_for("monitoring"))
+
+
+@app.route("/demo/reset", methods=["POST"])
+def demo_reset():
+    demo_ids = [u.id for u in User.query.filter_by(is_demo=True).all()]
+    if demo_ids:
+        CheckIn.query.filter(CheckIn.user_id.in_(demo_ids)).delete(synchronize_session=False)
+        ContactEvent.query.filter(ContactEvent.user_id.in_(demo_ids)).delete(synchronize_session=False)
+        RiskScore.query.filter(RiskScore.user_id.in_(demo_ids)).delete(synchronize_session=False)
+        User.query.filter(User.id.in_(demo_ids)).delete(synchronize_session=False)
+        db.session.commit()
+    return redirect(url_for("monitoring"))
 
 
 @app.route("/api/health")
@@ -294,8 +402,22 @@ def api_health():
     return jsonify({"status": "ok", "database": "pulsepoint.sqlite3"})
 
 
+def ensure_column(table, column_def):
+    """
+    Non-destructive migration: adds a column to an existing table if it's
+    missing, without dropping or recreating anything. Safe to call every
+    startup — if the column already exists, the error is simply ignored.
+    """
+    try:
+        with db.engine.begin() as conn:
+            conn.execute(db.text(f'ALTER TABLE "{table}" ADD COLUMN {column_def}'))
+    except Exception:
+        pass  # column already exists, or table doesn't exist yet — fine either way
+
+
 with app.app_context():
     db.create_all()
+    ensure_column("user", "is_demo BOOLEAN DEFAULT FALSE")
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
