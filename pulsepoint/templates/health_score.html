@@ -16,6 +16,37 @@
     breath contribute the most, mild symptoms like sneezing contribute less.
     This is a starter signal, not a diagnosis.
   </p>
+
+  {% if breakdown %}
+  <details style="text-align:left; margin-top:8px;">
+    <summary style="cursor:pointer; font-weight:700; color:var(--navy);">Why this score?</summary>
+    <div style="margin-top:12px;">
+      {% if breakdown.concerning %}
+      <p style="font-size:0.85rem; color:var(--gray); margin-bottom:6px;">Concerning signals</p>
+      {% for c in breakdown.concerning %}
+      <div class="symptom-row">
+        <span>{{ c.label }}</span>
+        <span class="pill" style="background:#FDECEC; color:#D9534F;">+{{ c.points }}</span>
+      </div>
+      {% endfor %}
+      {% endif %}
+      {% if breakdown.reassuring %}
+      <p style="font-size:0.85rem; color:var(--gray); margin:14px 0 6px;">Reassuring signals</p>
+      {% for c in breakdown.reassuring %}
+      <div class="symptom-row">
+        <span style="color:var(--gray);">{{ c.label }}</span>
+        <span class="pill" style="background:#E9FBF8; color:var(--mint);">not present</span>
+      </div>
+      {% endfor %}
+      {% endif %}
+      <p style="font-size:0.78rem; color:var(--gray); margin-top:14px;">
+        This score is calculated with simple, fixed rules — not a machine
+        learning model — so every point above can be traced back to exactly
+        what you reported.
+      </p>
+    </div>
+  </details>
+  {% endif %}
   {% if show_teleconsult %}
   <a href="{{ url_for('book_teleconsult') }}" class="btn">Talk to a health specialist</a>
   {% endif %}

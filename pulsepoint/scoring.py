@@ -44,6 +44,35 @@ def risk_label(score: int) -> str:
     return "high"
 
 
+def score_breakdown(responses: dict, mic_cough_events: int = 0) -> dict:
+    """
+    Exposes exactly what compute_symptom_score already does internally,
+    broken out signal by signal, so the result can be explained rather
+    than just displayed as a single number.
+    """
+    contributions = []
+    for symptom, weight in SYMPTOM_WEIGHTS.items():
+        active = bool(responses.get(symptom, False))
+        contributions.append({
+            "label": symptom.replace("_", " ").capitalize(),
+            "weight": weight,
+            "active": active,
+            "points": weight if active else 0,
+        })
+
+    mic_points = min(mic_cough_events * 5, 15)
+    contributions.append({
+        "label": "Cough/sneeze pattern picked up by microphone",
+        "weight": 15,
+        "active": mic_cough_events > 0,
+        "points": mic_points,
+    })
+
+    concerning = [c for c in contributions if c["active"]]
+    reassuring = [c for c in contributions if not c["active"]]
+    return {"concerning": concerning, "reassuring": reassuring}
+
+
 # --- Proxy superspreader scoring (recency + entropy) --------------------
 
 def recency_weighted_score(contact_days_ago: list, decay: float = 0.1) -> float:

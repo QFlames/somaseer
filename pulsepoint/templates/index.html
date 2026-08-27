@@ -1,8 +1,34 @@
 {% extends "base.html" %}
 {% block content %}
+<div class="card card-gradient" style="text-align:center;">
+  <h1 style="font-size:1.6rem; margin-bottom:4px;">Know how you're doing.<br>Help catch outbreaks before they spread.</h1>
+  <p style="color:var(--gray); font-size:0.95rem; margin-top:8px;">
+    Somaseer is your personal health check-in — and, in aggregate and
+    de-identified form, a real-time signal for public health specialists
+    watching for unusual patterns across a region.
+  </p>
+  <a href="{{ url_for('onboarding') }}" class="btn">Start Health Check</a>
+  <a href="{{ url_for('monitoring') }}" class="btn btn-secondary">Explore Monitoring Dashboard</a>
+</div>
+
+<div class="card" style="text-align:center;">
+  <p style="font-size:0.85rem; color:var(--gray); margin-bottom:4px;">Example — your score after a check-in</p>
+  <div class="score-ring-wrap ring-low" style="--score-pct: 15; width:120px; height:120px; margin:12px auto;">
+    <div class="score-ring" style="width:98px; height:98px; font-size:1.5rem;">
+      15
+      <small>/100</small>
+    </div>
+  </div>
+  <p style="font-size:0.8rem; color:var(--gray);">Takes under a minute — symptoms, an optional sound check, done.</p>
+</div>
+
 <div class="card">
-  <h1>Welcome to Somaseer</h1>
-  <p>Your personal health companion. Track how you feel, get quick guidance, and stay connected to care when you need it.</p>
-  <a href="{{ url_for('onboarding') }}" class="btn">Get Started</a>
+  <h2 style="font-size:1rem;">How it connects</h2>
+  <p style="color:var(--gray); font-size:0.88rem;">
+    Your check-in gives <strong>you</strong> a clear, explainable health
+    score. The same signal, combined with everyone else's and stripped of
+    identifying details, helps public health specialists spot regional
+    patterns — days or weeks before an outbreak would otherwise be reported.
+  </p>
 </div>
 {% endblock %}

@@ -4,7 +4,7 @@ from datetime import datetime
 from flask import Flask, render_template, request, redirect, url_for, session, jsonify
 from flask_sqlalchemy import SQLAlchemy
 from scoring import (
-    compute_symptom_score, risk_label,
+    compute_symptom_score, risk_label, score_breakdown,
     recency_weighted_score, contact_entropy, superspreader_score,
     anomaly_zscore,
 )
@@ -191,7 +191,24 @@ def health_score():
               .order_by(RiskScore.created_at.desc())
               .first())
     show_teleconsult = latest is not None and latest.label in ("moderate", "high")
-    return render_template("health_score.html", risk=latest, show_teleconsult=show_teleconsult)
+
+    breakdown = None
+    if latest:
+        last_checkin = (CheckIn.query
+                         .filter_by(user_id=session["user_id"])
+                         .order_by(CheckIn.created_at.desc())
+                         .first())
+        if last_checkin:
+            responses = {
+                "fever": last_checkin.fever, "cough": last_checkin.cough,
+                "sneezing": last_checkin.sneezing, "fatigue": last_checkin.fatigue,
+                "shortness_of_breath": last_checkin.shortness_of_breath,
+                "sore_throat": last_checkin.sore_throat, "body_aches": last_checkin.body_aches,
+            }
+            breakdown = score_breakdown(responses, mic_cough_events=last_checkin.cough_events or 0)
+
+    return render_template("health_score.html", risk=latest,
+                            show_teleconsult=show_teleconsult, breakdown=breakdown)
 
 
 @app.route("/history")
