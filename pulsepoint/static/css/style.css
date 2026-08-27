@@ -9,6 +9,27 @@
 
 * { box-sizing: border-box; }
 
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes gentleBounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes ringGrow {
+  from { --p: 0; }
+  to { --p: var(--score-pct); }
+}
+
+@property --p {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
 body {
   font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
   background: var(--light-bg);
@@ -42,6 +63,16 @@ h1, h2 { color: var(--navy); }
   padding: 20px;
   box-shadow: 0 2px 12px rgba(7,24,39,0.06);
   margin-bottom: 16px;
+  animation: fadeInUp 0.45s ease-out both;
+}
+
+.card:nth-of-type(2) { animation-delay: 0.08s; }
+.card:nth-of-type(3) { animation-delay: 0.16s; }
+.card:nth-of-type(4) { animation-delay: 0.24s; }
+
+.card-gradient {
+  background: linear-gradient(135deg, rgba(79,209,197,0.18), rgba(255,179,138,0.22));
+  border: none;
 }
 
 .btn {
@@ -58,9 +89,11 @@ h1, h2 { color: var(--navy); }
   font-size: 1rem;
   text-decoration: none;
   margin-top: 12px;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
 }
 
-.btn:hover { opacity: 0.9; }
+.btn:hover { opacity: 0.92; transform: translateY(-2px); box-shadow: 0 6px 14px rgba(7,24,39,0.18); }
+.btn:active { transform: translateY(0); box-shadow: none; }
 
 .btn-secondary {
   background: var(--mint);
@@ -84,20 +117,39 @@ input[type="text"], select {
   border-bottom: 1px solid #EEF1F6;
 }
 
-.score-ring {
-  width: 160px;
-  height: 160px;
+.score-ring-wrap {
+  width: 170px;
+  height: 170px;
+  margin: 20px auto;
   border-radius: 50%;
+  background: conic-gradient(var(--ring-color) calc(var(--p) * 1%), #EEF1F6 0);
+  animation: ringGrow 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.score-ring {
+  width: 138px;
+  height: 138px;
+  border-radius: 50%;
+  background: var(--white);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  margin: 20px auto;
-  font-size: 2.2rem;
+  font-size: 2.1rem;
   font-weight: 800;
-  color: var(--white);
-  border: 8px solid rgba(255,255,255,0.35);
+  color: var(--navy);
+  box-shadow: inset 0 0 0 1px rgba(7,24,39,0.04);
 }
+
+.score-ring small { font-size: 0.85rem; color: var(--gray); font-weight: 600; }
+
+.ring-low { --ring-color: var(--mint); }
+.ring-monitor { --ring-color: var(--peach); }
+.ring-moderate { --ring-color: #F0955C; }
+.ring-high { --ring-color: #D9534F; }
 
 .label-low { background: var(--mint); }
 .label-monitor { background: var(--peach); }
